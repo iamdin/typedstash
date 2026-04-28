@@ -9,7 +9,7 @@ zonf 是 conf 的最小化 fork，只为解决两个使用痛点：
 1. conf 的 schema 走 JSON Schema (AJV)，在 TS-first 项目里类型推导很弱
 2. conf 的 migrations 走 semver，要求和 app 版本号绑定，不适合每个 store 各自演进
 
-除此之外的一切（atomic write、events、iterator、`set(object)`、proxy、dot-prop 路径、env-paths 默认目录、`encryptionKey` 之外的所有特性）保留 conf 原貌。
+除此之外的一切（atomic write、events、iterator、`set(object)`、proxy、dot-prop 路径、env-paths 默认目录、`defaults`、`encryptionKey` 等）一律保留 conf 原貌，连接口名也不改。
 
 工具链：
 - **Runtime**: Node ≥ 20
@@ -55,9 +55,7 @@ new Store({
 代码层面：
 - `_validate(data)` 内部从 `this._ajv.validate(...)` 改成 `this._schema.safeParse(data)`
 - `_get(key)` / `_set(key, value)` 写盘前的 partial check 改成 zod 的 `pick`/`partial`/`safeParse` 组合
-- `default` 来源单一化：从 zod schema 的 `.default()` 链提取
-  - 实现方式：`schema.partial().parse({})` 然后过滤掉 undefined 值；这样无 `.default()` 的字段返回 `undefined`（与 conf 行为一致），有 `.default()` 的字段返回默认值
-- `defaults` option 移除（zod 已能表达，单一来源更清楚）
+- `defaults` option **保留**（conf 原本就有，跟 zod `.default()` 共存：option 里给的 defaults 优先，缺失字段再走 zod `.default()`）
 
 类型层面：
 - `Store<T>` 的 `T` 从原来调用方手动声明的接口，改成由 `z.infer<typeof schema>` 推导，构造时自动绑定
@@ -107,10 +105,9 @@ new Store({
 - migration 是**纯函数** `(oldData) => newData`，不操作 store
 - 每步迁移完用对应版本的 schema 校验一次（防止迁移函数写错导致脏数据落盘）
 
-构造时校验：
+构造时校验（必要的结构性检查，conf 同等位置也是直接 throw）：
 - `schemas` 至少 1 个元素
-- `migrations.length === schemas.length - 1`（不一致直接抛 `ZonfError('config')`）
-- 当前 schema（`schemas[last]`）字段名不能含 `__version`
+- `migrations.length === schemas.length - 1`（不一致直接 `throw new Error(...)`）
 
 ### 文件格式
 
@@ -124,9 +121,9 @@ new Store({
 }
 ```
 
-- 由库管理，用户 schema 不应包含 `__version`；构造时若检测到 schema 含此字段，**抛错**（避免静默吞）
-- 文件中 `__version` 缺失时按 `1` 处理（兼容旧文件）
-- `__version > schemas.length`（即文件版本比代码新）→ **抛错** `ZonfError('version-ahead')`，不允许降级
+- 由库管理，用户 schema **约定**不包含 `__version` 字段（README 明确说明；不做运行时检查）
+- 文件中 `__version` 缺失时按 `1` 处理（兼容旧文件 / 第一次启动）
+- `__version > schemas.length`（文件版本比代码新）：**不抛错**，跳过迁移直接用当前 schema 校验，行为对齐 conf（conf 在 stored > project 时也只是 no-op）
 
 ### 加载流程
 
@@ -195,25 +192,24 @@ type Current<S extends Schemas> = z.infer<S[LastIndex<S>]>
 
 ## 5. 移除的特性
 
-| 特性 | 原因 |
-|---|---|
-| `encryptionKey` | 用得少，依赖 `uint8array-extras`；要加密用户自己包一层 |
-| `defaults` option | zod `.default()` 已经能表达，单一来源 |
+无。conf 所有 option 均保留。
 
 ## 6. 依赖对比
 
-| 依赖 | conf | zonf |
-|---|---|---|
-| `ajv` | ✓ | ✗ |
-| `ajv-formats` | ✓ | ✗ |
-| `json-schema-typed` | ✓ | ✗ |
-| `semver` | ✓ | ✗ |
-| `uint8array-extras` | ✓ | ✗ |
-| `zod` | — | ✓ peer dep |
-| `atomically` | ✓ | ✓ |
-| `debounce-fn` | ✓ | ✓ |
-| `dot-prop` | ✓ | ✓ |
-| `env-paths` | ✓ | ✓ |
+只有"被 zod / 数字版本直接顶替"的依赖会消失，其它一概不动：
+
+| 依赖 | conf | zonf | 说明 |
+|---|---|---|---|
+| `ajv` | ✓ | ✗ | 被 zod 顶替 |
+| `ajv-formats` | ✓ | ✗ | 同上 |
+| `json-schema-typed` | ✓ | ✗ | 同上 |
+| `semver` | ✓ | ✗ | 数字版本不需要 |
+| `zod` | — | ✓ peer dep | 新增 |
+| `atomically` | ✓ | ✓ | |
+| `debounce-fn` | ✓ | ✓ | |
+| `dot-prop` | ✓ | ✓ | |
+| `env-paths` | ✓ | ✓ | |
+| `uint8array-extras` | ✓ | ✓ | 加密保留 |
 
 ## 7. 项目结构
 
@@ -243,7 +239,8 @@ zonf/
     "atomically": "^2.0.3",
     "debounce-fn": "^6.0.0",
     "dot-prop": "^10.0.0",
-    "env-paths": "^3.0.0"
+    "env-paths": "^3.0.0",
+    "uint8array-extras": "^1.5.0"
   },
   "peerDependencies": {
     "zod": "^3.23 || ^4"
@@ -259,11 +256,13 @@ zonf/
 
 ## 8. 测试策略
 
-- 沿用 conf 现有 ~3000 行 test 套件（fork 后跑通，证明保留特性没坏）
+测试 runner：`bun:test`（`import { test, expect } from 'bun:test'`）。
+
+- 沿用 conf 现有 ~3000 行 test 套件（fork 后改用 bun:test 写法，跑通证明保留特性没坏）
 - 删除：JSON Schema 校验测试、semver migration 测试
 - 新增：
   - zod schema 校验：合法 / 非法 / `.default()` 推导
-  - 数字版本迁移：单步、跨多步、版本号倒退报错、`__version` 缺失按 1 处理
+  - 数字版本迁移：单步、跨多步、`__version` 缺失按 1 处理、`__version > schemas.length` 跳过迁移
   - 类型层（`expect-type`）：`Store<S>` 推导、`get/set` key 推导、`migrations` 数组类型推导
 
 ## 9. 不在 v1 范围
