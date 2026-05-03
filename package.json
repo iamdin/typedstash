@@ -1,11 +1,48 @@
 {
-  "name": "zonf",
-  "module": "index.ts",
+  "name": "typedstash",
+  "version": "0.1.2",
+  "description": "Typed JSON store with zod schema validation and numeric per-store migrations",
+  "license": "MIT",
   "type": "module",
-  "devDependencies": {
-    "@types/bun": "latest"
+  "exports": {
+    "types": "./dist/index.d.ts",
+    "default": "./dist/index.js"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20",
+    "bun": ">=1.1"
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:e2e": "bun run build && bun test ./test/e2e.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "build": "tsc",
+    "lint:package": "publint --pack bun",
+    "publish:check": "bun run build && bun run lint:package",
+    "prepublishOnly": "bun run publish:check"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "atomically": "^2.0.3",
+    "debounce-fn": "^6.0.0",
+    "dot-prop": "^10.0.0",
+    "env-paths": "^3.0.0",
+    "uint8array-extras": "^1.5.0"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "zod": "^3.23 || ^4"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "bumpp": "^11.0.1",
+    "delay": "^6.0.0",
+    "expect-type": "^1.2.2",
+    "publint": "^0.3.18",
+    "tempy": "^3.1.0",
+    "typescript": "^5.9.2",
+    "zod": "^3.23"
   }
 }
