@@ -1,1 +1,2 @@
-console.log("Hello via Bun!");
+export {default} from './source/index.js';
+export * from './source/types.js';

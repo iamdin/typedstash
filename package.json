@@ -4,6 +4,14 @@
   "description": "Typed JSON store with zod schema validation and numeric per-store migrations",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamdin/typedstash.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iamdin/typedstash/issues"
+  },
+  "homepage": "https://github.com/iamdin/typedstash#readme",
   "exports": {
     "types": "./dist/index.d.ts",
     "default": "./dist/index.js"
