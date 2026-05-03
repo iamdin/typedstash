@@ -1,6 +1,6 @@
 {
   "name": "typedstash",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Typed JSON store with zod schema validation and numeric per-store migrations",
   "license": "MIT",
   "type": "module",
